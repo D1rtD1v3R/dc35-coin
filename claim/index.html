@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Claim your solve</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<main>
+  <div class="eyebrow">Fifth lock</div>
+  <h1>Claim your solve</h1>
+  <p>Enter the flag exactly as you found it, and the handle you want on the leaderboard. The flag is checked on the server. It is not anywhere in this page.</p>
+
+  <form id="claim-form" novalidate>
+    <label for="handle">Handle
+      <small>2 to 24 characters: letters, digits, dot, dash, underscore.</small>
+      <input id="handle" name="handle" autocomplete="nickname" autocapitalize="none" spellcheck="false" maxlength="24" required>
+    </label>
+    <label for="flag">Flag
+      <small>Starts with FLAG{ and ends with }.</small>
+      <input id="flag" name="flag" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" required>
+    </label>
+    <div class="actions">
+      <button id="submit" class="btn" type="submit">Submit flag</button>
+      <a class="btn ghost" href="../leaderboard/">Leaderboard</a>
+    </div>
+  </form>
+
+  <p id="result" class="note" role="status" aria-live="polite" hidden></p>
+
+  <footer><a href="../">Back to the front door</a></footer>
+</main>
+<script src="../assets/site.js"></script>
+<script>
+(function () {
+  var form = document.getElementById("claim-form");
+  var result = document.getElementById("result");
+  var button = document.getElementById("submit");
+  var HANDLE_RE = /^[A-Za-z0-9_.\-]{2,24}$/;
+
+  // If this browser already claimed, say so. The server is still the record.
+  try {
+    var prior = localStorage.getItem("coin_claimed_as");
+    if (prior) showNote(result, "This browser already claimed a solve as " + prior + ".", "ok");
+  } catch (e) {}
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var handle = form.handle.value.trim();
+    var flag = form.flag.value.trim();
+
+    if (!HANDLE_RE.test(handle)) {
+      showNote(result, "That handle won't work. Use 2 to 24 letters, digits, dots, dashes or underscores.", "bad");
+      form.handle.focus();
+      return;
+    }
+    if (!flag) {
+      showNote(result, "Enter the flag.", "bad");
+      form.flag.focus();
+      return;
+    }
+    if (!workerReady()) {
+      showNote(result, "The leaderboard isn't connected yet. Tell d1rtd1v3r.", "bad");
+      return;
+    }
+
+    button.disabled = true;
+    showNote(result, "Checking...", "");
+
+    fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ handle: handle, flag: flag })
+    })
+      .then(function (res) { return res.json().then(function (body) { return { status: res.status, body: body }; }); })
+      .then(function (r) {
+        if (r.status === 200 && r.body.ok) {
+          try { localStorage.setItem("coin_claimed_as", handle); } catch (e) {}
+          showNote(result, "Correct. You are solver number " + r.body.rank + ". Find d1rtd1v3r at the con and show this screen.", "ok");
+          form.flag.value = "";
+        } else {
+          showNote(result, r.body.error || "That didn't work. Try again.", "bad");
+        }
+      })
+      .catch(function () {
+        showNote(result, "Couldn't reach the leaderboard. Check your connection and try again.", "bad");
+      })
+      .then(function () { button.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>

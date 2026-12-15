@@ -1,0 +1,7 @@
+# macOS
+.DS_Store
+
+# Never commit secrets or the solve guide
+.dev.vars
+solve-guide*
+*recipe*

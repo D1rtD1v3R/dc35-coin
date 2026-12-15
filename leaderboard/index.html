@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Coin leaderboard</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<main>
+  <div class="eyebrow">Sixteen sides. Five locks. One flag.</div>
+  <h1>Leaderboard</h1>
+  <p id="summary" class="muted">Loading solves...</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>#</th><th>Handle</th><th>Solved</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <p id="problem" class="note bad" role="status" hidden></p>
+
+  <div class="actions">
+    <a class="btn" href="../claim/">I have the flag</a>
+    <a class="btn ghost" href="../">Front door</a>
+  </div>
+
+  <footer>Ordered by who solved first. Times are shown in your local time zone.</footer>
+</main>
+<script src="../assets/site.js"></script>
+<script>
+(function () {
+  var rows = document.getElementById("rows");
+  var summary = document.getElementById("summary");
+  var problem = document.getElementById("problem");
+
+  function cell(text, cls) {
+    var td = document.createElement("td");
+    td.textContent = text;           // textContent, never innerHTML: handles are user input
+    if (cls) td.className = cls;
+    return td;
+  }
+
+  function render(solves) {
+    rows.textContent = "";
+    if (!solves.length) {
+      summary.textContent = "No solves yet. The first one is still up for grabs.";
+      return;
+    }
+    summary.textContent = solves.length === 1 ? "1 solve so far." : solves.length + " solves so far.";
+    solves.forEach(function (s, i) {
+      var tr = document.createElement("tr");
+      if (i === 0) tr.className = "first";
+      tr.appendChild(cell(String(i + 1), "rank"));
+      tr.appendChild(cell(s.handle));
+      tr.appendChild(cell(new Date(s.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })));
+      rows.appendChild(tr);
+    });
+  }
+
+  if (!workerReady()) {
+    summary.textContent = "";
+    showNote(problem, "The leaderboard isn't connected yet.", "bad");
+    return;
+  }
+
+  fetch(WORKER_URL)
+    .then(function (res) { return res.json(); })
+    .then(function (body) { render((body.solves || []).slice().sort(function (a, b) { return a.at - b.at; })); })
+    .catch(function () {
+      summary.textContent = "";
+      showNote(problem, "Couldn't load the leaderboard. Refresh to try again.", "bad");
+    });
+})();
+</script>
+</body>
+</html>
